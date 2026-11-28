@@ -1,32 +1,71 @@
-name: DevOps Extracción Éxito
+name: CI/CD Scraping y Despliegue en GitHub Pages
 
 on:
   push:
-    branches: [ "main" ] 
+    branches: [ "main" ]
   schedule:
-    - cron: '0 12 * * *' # Se ejecuta automáticamente todos los días al mediodía
+    - cron: '0 12 * * *'
+  workflow_dispatch: 
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+# Variables de entorno del flujo
+env:
+  PAGINAS_A_DESCARGAR: "4"
 
 jobs:
-  scraping-automatico:
+  # JOB 1: Integración Continua (Extracción + Pruebas Automatizadas)
+  build-and-test:
+    name: CI - Scraping y Pruebas
     runs-on: ubuntu-latest
     steps:
-    - name: 1. Descargar el código del repositorio
-      uses: actions/checkout@v4
+      - name: 1. Descargar código del repositorio
+        uses: actions/checkout@v4
 
-    - name: 2. Instalar Python
-      uses: actions/setup-python@v5
-      with:
-        python-version: '3.10'
+      - name: 2. Configurar Python 3.10
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
 
-    - name: 3. Instalar librerías necesarias
-      run: |
-        pip install selenium beautifulsoup4 pandas
+      - name: 3. Instalar dependencias
+        run: pip install -r requirements.txt
 
-    - name: 4. Ejecutar el script
-      run: python EA2_Cabana_Marian_Ruiz_Santiago_Version_Python.py
+      - name: 4. Ejecutar scraper de portátiles Éxito
+        run: python EA2_Cabana_Marian_Ruiz_Santiago_Version_Python.py
 
-    - name: 5. Empaquetar y guardar el archivo CSV
-      uses: actions/upload-artifact@v4
+      - name: 5. Ejecutar pruebas automatizadas (pytest)
+        run: pytest -v
+
+      - name: 6. Guardar CSV como artefacto descargable
+        uses: actions/upload-artifact@v4
+        with:
+          name: reporte-portatiles-csv
+          path: portatiles_exito_doble_precio.csv
+
+      - name: 7. Empaquetar aplicación web para GitHub Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./public
+
+  # JOB 2: Entrega Continua (Despliegue en la nube)
+  deploy:
+    name: CD - Despliegue en Producción (GitHub Pages)
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Desplegar en GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
       with:
         name: reporte-portatiles
         path: portatiles_exito_doble_precio.csv
