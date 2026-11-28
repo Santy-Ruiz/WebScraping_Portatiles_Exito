@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monitor de Precios - Portátiles Éxito</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --success: #22c55e;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 24px; line-height: 1.5; }
+    .container { max-width: 1200px; margin: 0 auto; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 16px; }
+    h1 { font-size: 1.6rem; color: var(--accent); }
+    .badge { background: var(--card); border: 1px solid var(--border); padding: 6px 12px; border-radius: 999px; font-size: 0.85rem; color: var(--muted); }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+    .kpi-label { font-size: 0.85rem; color: var(--muted); }
+    .kpi-value { font-size: 1.5rem; font-weight: 700; margin-top: 4px; }
+    .kpi-value.green { color: var(--success); }
+    .controls { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; align-items: center; }
+    input[type="text"], select { background: var(--card); color: var(--text); border: 1px solid var(--border); padding: 10px 14px; border-radius: 8px; font-size: 0.95rem; }
+    input[type="text"] { flex: 1; min-width: 240px; }
+    label.check { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--muted); cursor: pointer; }
+    .table-wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.92rem; }
+    th, td { padding: 12px 14px; border-bottom: 1px solid var(--border); }
+    th { background: #162032; color: var(--accent); font-weight: 600; }
+    tr:hover { background: rgba(56, 189, 248, 0.06); }
+    .tag-ahorro { color: var(--success); font-weight: 600; }
+    .tag-desc { background: rgba(56, 189, 248, 0.15); color: var(--accent); padding: 2px 8px; border-radius: 6px; font-size: 0.82rem; }
+    .empty { text-align: center; padding: 32px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Monitor de Portátiles — Éxito.com</h1>
+        <p style="color: var(--muted); font-size: 0.92rem;">Despliegue continuo automatizado con GitHub Actions &amp; GitHub Pages</p>
+      </div>
+      <div class="badge" id="fecha-actualizacion">Cargando datos...</div>
+    </header>
+
+    <section class="kpis">
+      <div class="kpi"><div class="kpi-label">Portátiles Analizados</div><div class="kpi-value" id="kpi-total">-</div></div>
+      <div class="kpi"><div class="kpi-label">Precio Regular Promedio</div><div class="kpi-value" id="kpi-promedio">-</div></div>
+      <div class="kpi"><div class="kpi-label">Con Tarjeta Aliada</div><div class="kpi-value" id="kpi-aliada">-</div></div>
+      <div class="kpi"><div class="kpi-label">Ahorro Promedio (Aliada)</div><div class="kpi-value green" id="kpi-ahorro">-</div></div>
+    </section>
+
+    <section class="controls">
+      <input type="text" id="buscador" placeholder="Buscar por referencia, procesador o RAM..." />
+      <select id="filtro-marca"><option value="">Todas las marcas</option></select>
+      <label class="check"><input type="checkbox" id="solo-aliada" /> Solo con Tarjeta Aliada</label>
+    </section>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Marca</th>
+            <th>Computador</th>
+            <th>Precio Regular</th>
+            <th>Tarjeta Aliada</th>
+            <th>Ahorro</th>
+            <th>Desc.</th>
+          </tr>
+        </thead>
+        <tbody id="tabla-body">
+          <tr><td colspan="6" class="empty">Cargando catálogo...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const formatoCOP = new Intl.NumberFormat("es-CO", {
+      style: "currency",
+      currency: "COP",
+      maximumFractionDigits: 0
+    });
+
+    let productosGlobal = [];
+
+    function renderTabla(lista) {
+      const tbody = document.getElementById("tabla-body");
+      if (!lista.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="empty">No se encontraron portátiles con ese filtro.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = lista.map(p => `
+        <tr>
+          <td><strong>${p.marca}</strong></td>
+          <td>${p.computador}</td>
+          <td>${p.precio_regular_texto}</td>
+          <td>${p.precio_aliada_texto}</td>
+          <td class="tag-ahorro">${p.ahorro ? formatoCOP.format(p.ahorro) : "—"}</td>
+          <td><span class="tag-desc">${p.descuento}</span></td>
+        </tr>
+      `).join("");
+    }
+
+    function actualizarKPIs(lista) {
+      document.getElementById("kpi-total").textContent = lista.length;
+
+      const regulares = lista.map(p => p.precio_regular).filter(Boolean);
+      const promReg = regulares.length ? regulares.reduce((a, b) => a + b, 0) / regulares.length : 0;
+      document.getElementById("kpi-promedio").textContent = promReg ? formatoCOP.format(promReg) : "—";
+
+      const conAliada = lista.filter(p => p.precio_aliada);
+      document.getElementById("kpi-aliada").textContent = `${conAliada.length} (${lista.length ? Math.round((conAliada.length / lista.length) * 100) : 0}%)`;
+
+      const ahorros = lista.map(p => p.ahorro).filter(v => v && v > 0);
+      const promAhorro = ahorros.length ? ahorros.reduce((a, b) => a + b, 0) / ahorros.length : 0;
+      document.getElementById("kpi-ahorro").textContent = promAhorro ? formatoCOP.format(promAhorro) : "—";
+    }
+
+    function aplicarFiltros() {
+      const texto = document.getElementById("buscador").value.toLowerCase();
+      const marca = document.getElementById("filtro-marca").value;
+      const soloAliada = document.getElementById("solo-aliada").checked;
+
+      const filtrados = productosGlobal.filter(p => {
+        const coincideTexto = p.computador.toLowerCase().includes(texto) || p.marca.toLowerCase().includes(texto);
+        const coincideMarca = !marca || p.marca === marca;
+        const coincideAliada = !soloAliada || Boolean(p.precio_aliada);
+        return coincideTexto && coincideMarca && coincideAliada;
+      });
+
+      actualizarKPIs(filtrados);
+      renderTabla(filtrados);
+    }
+
+    async function iniciar() {
+      try {
+        const resp = await fetch("./data.json");
+        const data = await resp.json();
+        productosGlobal = data.productos || [];
+
+        document.getElementById("fecha-actualizacion").textContent =
+          `Actualizado: ${data.ultima_actualizacion}`;
+
+        const marcas = [...new Set(productosGlobal.map(p => p.marca))].sort();
+        const select = document.getElementById("filtro-marca");
+        marcas.forEach(m => {
+          const opt = document.createElement("option");
+          opt.value = m;
+          opt.textContent = m;
+          select.appendChild(opt);
+        });
+
+        actualizarKPIs(productosGlobal);
+        renderTabla(productosGlobal);
+      } catch (err) {
+        document.getElementById("tabla-body").innerHTML =
+          '<tr><td colspan="6" class="empty">Error cargando data.json. Ejecuta el pipeline en GitHub Actions para generar los datos.</td></tr>';
+      }
+    }
+
+    document.getElementById("buscador").addEventListener("input", aplicarFiltros);
+    document.getElementById("filtro-marca").addEventListener("change", aplicarFiltros);
+    document.getElementById("solo-aliada").addEventListener("change", aplicarFiltros);
+    iniciar();
+  </script>
+</body>
+</html>
