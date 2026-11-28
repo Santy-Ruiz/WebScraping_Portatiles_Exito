@@ -5,7 +5,7 @@ on:
     branches: [ "main" ]
   schedule:
     - cron: '0 12 * * *'
-  workflow_dispatch: 
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -16,12 +16,10 @@ concurrency:
   group: "pages"
   cancel-in-progress: false
 
-# Variables de entorno del flujo
 env:
   PAGINAS_A_DESCARGAR: "4"
 
 jobs:
-  # JOB 1: Integración Continua (Extracción + Pruebas Automatizadas)
   build-and-test:
     name: CI - Scraping y Pruebas
     runs-on: ubuntu-latest
@@ -54,7 +52,6 @@ jobs:
         with:
           path: ./public
 
-  # JOB 2: Entrega Continua (Despliegue en la nube)
   deploy:
     name: CD - Despliegue en Producción (GitHub Pages)
     needs: build-and-test
@@ -66,6 +63,3 @@ jobs:
       - name: Desplegar en GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
-      with:
-        name: reporte-portatiles
-        path: portatiles_exito_doble_precio.csv
